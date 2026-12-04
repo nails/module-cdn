@@ -79,7 +79,7 @@ class MediaManagerV2 {
                     })
                 }).mount('#nails-module-cdn-media-manager-v2');
             } catch (error) {
-                this.adminController.log('Error initializing Vue:', error);
+                this.adminController.error('Error initializing Vue:', error);
             }
         }
     }
