@@ -34,6 +34,9 @@
 <script>
 export default {
     name: 'Button',
+    // Declared so the parent's click listener is not also attached natively
+    // to the root element, which would fire the handler twice
+    emits: ['click'],
     props: {
         text: {
             type: String,
