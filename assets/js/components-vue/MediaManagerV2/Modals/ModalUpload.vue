@@ -217,6 +217,16 @@ export default {
             const parts = file.name.split('.');
             return parts.length > 1 ? parts.pop() : 'FILE';
         },
+        apiErrorMessage(err) {
+            const error = err && err.response && err.response.data && err.response.data.error;
+            if (typeof error === 'string' && error) {
+                return error;
+            }
+            if (error && typeof error.message === 'string' && error.message) {
+                return error.message;
+            }
+            return '';
+        },
         async uploadFiles() {
             if (this.filesToUpload.length === 0 || !this.selectedUploadBucket) return;
             this.isUploading = true;
@@ -255,7 +265,10 @@ export default {
                         );
                         this.$set(this.uploadProgress, i, 100);
                     } catch (err) {
-                        this.uploadError = `Failed to upload file: ${file.name}`;
+                        const reason = this.apiErrorMessage(err);
+                        this.uploadError = reason
+                            ? `Failed to upload ${file.name}: ${reason}`
+                            : `Failed to upload file: ${file.name}`;
                         break;
                     }
                 }
@@ -267,7 +280,7 @@ export default {
                     }, 1500);
                 }
             } catch (e) {
-                this.uploadError = 'Failed to upload files.';
+                this.uploadError = this.apiErrorMessage(e) || 'Failed to upload files.';
             } finally {
                 this.isUploading = false;
             }
