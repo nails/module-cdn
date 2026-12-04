@@ -28,15 +28,6 @@
     },
     "minimum-stability": "dev",
     "prefer-stable": true,
-    "config": {
-        "policy": {
-            "advisories": {
-                "ignore": [
-                    "phpmailer/phpmailer"
-                ]
-            }
-        }
-    },
     "repositories": [
         {
             "type": "vcs",
