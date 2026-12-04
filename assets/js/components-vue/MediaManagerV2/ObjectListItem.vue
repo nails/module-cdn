@@ -6,7 +6,7 @@
                 v-if="item.is_img"
                 :src="item.url.thumb.list"
                 :alt="item.file.name.human"
-                class="thumbnail"
+                :class="['thumbnail', { 'is-svg': item.is_svg }]"
             />
             <div v-else class="file-icon">
                 <span>{{ item.file.ext.toUpperCase() }}</span>
@@ -85,6 +85,11 @@ export default {
     height: 60px;
     object-fit: cover;
     border-radius: 4px;
+
+    &.is-svg {
+        object-fit: contain;
+        background: #ffffff;
+    }
 }
 
 .file-icon {

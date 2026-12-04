@@ -198,24 +198,27 @@ export default {
     border-top: 1px solid #e5e7eb;
     border-bottom-left-radius: 8px;
     border-bottom-right-radius: 8px;
+}
 
-    /**
-     * On macOS Tahoe / Safari 26.1 there is a webkit glitch which causes
-     * the actions buttons to render in an undesirable/unpredictable way.
-     * This fix wraps the row, applying the same flex styles and triggers
-     * a repaint by toggling the `run-fix` class.
-     */
-    > .safari-repaint-fix {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 12px;
-        outline: none;
+/**
+ * On macOS Tahoe / Safari 26.1 there is a webkit glitch which causes
+ * the actions buttons to render in an undesirable/unpredictable way.
+ * This fix wraps the row, applying the same flex styles and triggers
+ * a repaint by toggling the `run-fix` class.
+ *
+ * The wrapper is rendered by the consuming modal, so it must be targeted
+ * with :deep() for the scoped styles to apply to it (Vue 2.7).
+ */
+.base-modal-footer > :deep(.safari-repaint-fix) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    outline: none;
+}
 
-        &.run-fix {
-            outline: 1px solid transparent;
-        }
-    }
+.base-modal-footer > :deep(.safari-repaint-fix.run-fix) {
+    outline: 1px solid transparent;
 }
 
 /* Responsive adjustments */
@@ -245,6 +248,11 @@ export default {
 
     .base-modal-footer > * {
         width: 100%;
+    }
+
+    .base-modal-footer > :deep(.safari-repaint-fix) {
+        flex-direction: column;
+        align-items: stretch;
     }
 }
 </style> 
