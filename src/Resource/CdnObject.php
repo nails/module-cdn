@@ -5,6 +5,7 @@ namespace Nails\Cdn\Resource;
 use DateMalformedStringException;
 use Nails\Cdn\Cdn\MetaData\SystemKey;
 use Nails\Cdn\Constants;
+use Nails\Cdn\Service\Cdn;
 use Nails\Cdn\Resource\CdnObject\File;
 use Nails\Cdn\Resource\CdnObject\Image;
 use Nails\Cdn\Resource\CdnObject\Url;
@@ -160,8 +161,8 @@ class CdnObject extends Entity
 
         // --------------------------------------------------------------------------
 
-        $this->is_img = (bool) preg_match('/^image\/.+/', $this->mime);
-        $this->is_svg = (bool) preg_match('/^image\/svg/', (string) $this->mime);
+        $this->is_img = Cdn::isImageMime((string) $this->mime);
+        $this->is_svg = Cdn::isSvgMime((string) $this->mime);
         if ($this->is_img) {
             $this->img = Factory::resource(
                 'ObjectImage',
