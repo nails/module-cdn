@@ -89,7 +89,7 @@ class MediaManagerV2 {
                     })
                 });
             } catch (error) {
-                this.adminController.log('Error initializing Vue:', error);
+                this.adminController.error('Error initializing Vue:', error);
             }
         }
     }
