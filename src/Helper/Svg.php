@@ -148,8 +148,15 @@ class Svg
             throw new CdnException('Malformed SVG');
         }
 
-        if (preg_match('/<!DOCTYPE/i', $markup) || preg_match('/<!ENTITY/i', $markup)) {
-            throw new CdnException('SVG contains a DTD or entity declaration');
+        // Billion-laughs / XXE live in ENTITY declarations. A public SVG 1.0/1.1
+        // DOCTYPE with no internal subset is what Illustrator, Inkscape, and
+        // Openclipart emit; LIBXML_NONET already prevents fetching that DTD.
+        if (preg_match('/<!ENTITY\b/i', $markup)) {
+            throw new CdnException('SVG contains an entity declaration');
+        }
+
+        if (preg_match('/<!DOCTYPE\b[^>]*\[/is', $markup)) {
+            throw new CdnException('SVG contains a DTD internal subset');
         }
 
         $previous = libxml_use_internal_errors(true);
