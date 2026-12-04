@@ -377,6 +377,7 @@ class MediaManagerV2 extends Api\Controller\Base
                 'label' => $oObject->bucket->label,
             ],
             'is_img'     => $oObject->is_img,
+            'is_svg'     => $oObject->is_svg,
             'url'        => [
                 'src'      => $oObject->url->src,
                 'download' => $oObject->url->download,
@@ -402,7 +403,7 @@ class MediaManagerV2 extends Api\Controller\Base
             return null;
         }
 
-        if ($this->isSvg($oObject)) {
+        if ($oObject->is_svg) {
             $sSrc = (string) cdnServe($oObject->id);
 
             return [
@@ -415,14 +416,6 @@ class MediaManagerV2 extends Api\Controller\Base
             'list' => cdnCrop($oObject->id, 120, 120),
             'grid' => cdnCrop($oObject->id, 400, 400),
         ];
-    }
-
-    protected function isSvg(\Nails\Cdn\Resource\CdnObject $oObject): bool
-    {
-        $sMime = strtolower((string) $oObject->file->mime);
-        $sExt  = strtolower((string) $oObject->file->ext);
-
-        return str_starts_with($sMime, 'image/svg') || $sExt === 'svg';
     }
 
     protected function buildUrl($iTotal, $iPerPage, $iPage, $iPageOffset)

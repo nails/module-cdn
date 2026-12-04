@@ -102,6 +102,9 @@ export default {
             return 'Unknown file';
         },
         isSvg() {
+            if (this.file?.is_svg) {
+                return true;
+            }
             const ext = this.file?.file?.ext || this.file?.ext || '';
             const mime = this.file?.file?.mime || this.file?.mime || '';
             return String(ext).toLowerCase() === 'svg' || String(mime).toLowerCase().startsWith('image/svg');

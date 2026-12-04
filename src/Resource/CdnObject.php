@@ -70,6 +70,11 @@ class CdnObject extends Entity
     public $is_img;
 
     /**
+     * @var bool
+     */
+    public $is_svg;
+
+    /**
      * @var Image
      */
     public $img;
@@ -156,6 +161,7 @@ class CdnObject extends Entity
         // --------------------------------------------------------------------------
 
         $this->is_img = (bool) preg_match('/^image\/.+/', $this->mime);
+        $this->is_svg = (bool) preg_match('/^image\/svg/', (string) $this->mime);
         if ($this->is_img) {
             $this->img = Factory::resource(
                 'ObjectImage',
@@ -187,6 +193,7 @@ class CdnObject extends Entity
             (object) [
                 'id'     => $this->id,
                 'is_img' => $this->is_img,
+                'is_svg' => $this->is_svg,
             ]
         );
 

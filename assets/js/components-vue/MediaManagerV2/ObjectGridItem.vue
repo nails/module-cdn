@@ -6,7 +6,7 @@
                 <img v-if="item.is_img"
                      :src="item.url.thumb.grid"
                      :alt="item.file.name.human"
-                     :class="['thumbnail', { 'is-svg': item.file.ext === 'svg' }]">
+                     :class="['thumbnail', { 'is-svg': item.is_svg }]">
                 <div v-else class="file-icon">
                     <span class="file-icon__symbol">{{ item.file.ext.toUpperCase() }}</span>
                 </div>
