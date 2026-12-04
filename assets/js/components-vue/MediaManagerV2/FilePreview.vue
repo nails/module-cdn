@@ -22,7 +22,7 @@
                 v-if="file && file.is_img"
                 :src="file.url?.thumb?.list || file.url?.thumb?.grid"
                 :alt="fileName"
-                class="thumbnail"
+                :class="['thumbnail', { 'is-svg': isSvg }]"
             />
             <div v-else class="file-icon">
                 <span>{{ fileExtension }}</span>
@@ -100,6 +100,14 @@ export default {
                 return this.file.filename;
             }
             return 'Unknown file';
+        },
+        isSvg() {
+            if (this.file?.is_svg) {
+                return true;
+            }
+            const ext = this.file?.file?.ext || this.file?.ext || '';
+            const mime = this.file?.file?.mime || this.file?.mime || '';
+            return String(ext).toLowerCase() === 'svg' || String(mime).toLowerCase().startsWith('image/svg');
         },
         fileExtension() {
             if (!this.file) {
@@ -267,6 +275,11 @@ export default {
         height: 100%;
         object-fit: cover;
         border-radius: 4px;
+
+        &.is-svg {
+            object-fit: contain;
+            background: #ffffff;
+        }
     }
 
     .file-icon {

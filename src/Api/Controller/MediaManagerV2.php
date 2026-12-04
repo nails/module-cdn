@@ -375,13 +375,11 @@ class MediaManagerV2 extends Api\Controller\Base
                 'label' => $oObject->bucket->label,
             ],
             'is_img'     => $oObject->is_img,
+            'is_svg'     => $oObject->is_svg,
             'url'        => [
                 'src'      => $oObject->url->src,
                 'download' => $oObject->url->download,
-                'thumb'    => $oObject->is_img ? [
-                    'list' => cdnCrop($oObject->id, 120, 120),
-                    'grid' => cdnCrop($oObject->id, 400, 400),
-                ] : null,
+                'thumb'    => $this->thumbnailUrls($oObject),
             ],
             'metadata'   => $oObject->metadata,
             'created'    => $oObject->created,
@@ -390,6 +388,31 @@ class MediaManagerV2 extends Api\Controller\Base
                 'name'  => $oObject->created_by->name,
                 'email' => $oObject->created_by->email,
             ] : null,
+        ];
+    }
+
+    /**
+     * Thumbnail URLs for the manager grid and list. SVGs are served as-is so the
+     * browser can scale the vector; raster images go through the crop endpoints.
+     */
+    protected function thumbnailUrls(\Nails\Cdn\Resource\CdnObject $oObject): ?array
+    {
+        if (!$oObject->is_img) {
+            return null;
+        }
+
+        if ($oObject->is_svg) {
+            $sSrc = (string) cdnServe($oObject->id);
+
+            return [
+                'list' => $sSrc,
+                'grid' => $sSrc,
+            ];
+        }
+
+        return [
+            'list' => cdnCrop($oObject->id, 120, 120),
+            'grid' => cdnCrop($oObject->id, 400, 400),
         ];
     }
 

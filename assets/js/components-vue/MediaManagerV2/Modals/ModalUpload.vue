@@ -66,7 +66,7 @@
             <div class="upload-preview-list">
                 <div class="upload-preview-item" v-for="(file, index) in filesToUpload" :key="index">
                     <div class="upload-preview-thumbnail">
-                        <img v-if="isImage(file)" :src="getPreviewUrl(file)" :alt="file.name" class="thumbnail" />
+                        <img v-if="isImage(file)" :src="getPreviewUrl(file)" :alt="file.name" :class="['thumbnail', { 'is-svg': file.type && file.type.startsWith('image/svg') }]" />
                         <div v-else class="file-icon">
                             <span>{{ getFileExtension(file).toUpperCase() }}</span>
                         </div>
@@ -380,6 +380,11 @@ export default {
     height: 100%;
     object-fit: cover;
     border-radius: 4px;
+}
+
+.upload-preview-thumbnail .thumbnail.is-svg {
+    object-fit: contain;
+    background: #ffffff;
 }
 
 .upload-preview-thumbnail .file-icon {
