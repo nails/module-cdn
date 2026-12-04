@@ -83,6 +83,33 @@ XML;
         Svg::transform($svg, 10, 10, Svg::METHOD_SCALE);
     }
 
+    public function testStandardSvgDoctypeIsAllowed(): void
+    {
+        $svg = <<<XML
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"></svg>
+XML;
+
+        self::assertSame(['width' => 200, 'height' => 100], Svg::dimensions($svg));
+        $out = Svg::transform($svg, 120, 80, Svg::METHOD_CROP, 'C');
+        $this->assertTransformed($out, 120, 80, 'xMidYMid slice', '0 0 200 100');
+    }
+
+    public function testDoctypeInternalSubsetIsRejected(): void
+    {
+        $svg = <<<XML
+<?xml version="1.0"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [
+]>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>
+XML;
+
+        self::assertNull(Svg::dimensions($svg));
+        $this->expectException(CdnException::class);
+        Svg::transform($svg, 10, 10, Svg::METHOD_SCALE);
+    }
+
     public function testTransformCropSetsSliceAndRequestedSize(): void
     {
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"></svg>';
