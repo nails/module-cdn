@@ -21,6 +21,7 @@ use Nails\Cdn\Exception\ObjectCreateException;
 use Nails\Cdn\Exception\ObjectReplaceException;
 use Nails\Cdn\Exception\PermittedDimensionException;
 use Nails\Cdn\Exception\UrlException;
+use Nails\Cdn\Helper\Svg;
 use Nails\Cdn\Model;
 use Nails\Cdn\Resource;
 use Nails\Cdn\Resource\CdnObject;
@@ -84,6 +85,30 @@ class Cdn
     const ORIENTATION_PORTRAIT  = 'PORTRAIT';
     const ORIENTATION_LANDSCAPE = 'LANDSCAPE';
     const ORIENTATION_SQUARE    = 'SQUARE';
+
+    /**
+     * MIME types treated as images (thumbnails, crop, scale)
+     *
+     * @var string[]
+     */
+    const IMAGE_MIME_TYPES = [
+        'image/jpg',
+        'image/jpeg',
+        'image/png',
+        'image/gif',
+        'image/svg+xml',
+        'image/svg',
+    ];
+
+    /**
+     * MIME types treated as SVG
+     *
+     * @var string[]
+     */
+    const SVG_MIME_TYPES = [
+        'image/svg+xml',
+        'image/svg',
+    ];
 
     // --------------------------------------------------------------------------
 
@@ -303,6 +328,131 @@ class Cdn
             },
             $aPermittedDimensions
         );
+    }
+
+    // --------------------------------------------------------------------------
+
+    /**
+     * Whether a MIME type is treated as an image by the CDN
+     */
+    public static function isImageMime(string $sMime): bool
+    {
+        return in_array(strtolower($sMime), static::IMAGE_MIME_TYPES, true);
+    }
+
+    /**
+     * Whether a MIME type is SVG
+     */
+    public static function isSvgMime(string $sMime): bool
+    {
+        return in_array(strtolower($sMime), static::SVG_MIME_TYPES, true);
+    }
+
+    /**
+     * Whether a MIME type is a raster image that GD can process
+     */
+    public static function isRasterImageMime(string $sMime): bool
+    {
+        return static::isImageMime($sMime) && !static::isSvgMime($sMime);
+    }
+
+    /**
+     * Read width, height and orientation from an image on disk.
+     *
+     * SVG dimensions come from the viewBox, else absolute width/height attributes.
+     * Unparseable SVGs still count as images, with empty dimensions.
+     */
+    protected function imageMetaFromFile(string $sFile, string $sMime): ?stdClass
+    {
+        if (!static::isImageMime($sMime)) {
+            return null;
+        }
+
+        if (static::isSvgMime($sMime)) {
+            $aDimensions = Svg::dimensionsFromFile($sFile);
+            if ($aDimensions === null) {
+                return (object) [
+                    'width'       => 0,
+                    'height'      => 0,
+                    'orientation' => null,
+                    'is_animated' => false,
+                ];
+            }
+
+            return (object) [
+                'width'       => $aDimensions['width'],
+                'height'      => $aDimensions['height'],
+                'orientation' => $this->orientationFromDimensions($aDimensions['width'], $aDimensions['height']),
+                'is_animated' => false,
+            ];
+        }
+
+        $aSize = @getimagesize($sFile);
+        if ($aSize === false) {
+            return null;
+        }
+
+        [$iWidth, $iHeight] = $aSize;
+
+        return (object) [
+            'width'       => $iWidth,
+            'height'      => $iHeight,
+            'orientation' => $this->orientationFromDimensions($iWidth, $iHeight),
+            'is_animated' => $sMime === 'image/gif' ? $this->detectAnimatedGif($sFile) : null,
+        ];
+    }
+
+    protected function orientationFromDimensions(int $iWidth, int $iHeight): string
+    {
+        return match (true) {
+            $iWidth > $iHeight => static::ORIENTATION_LANDSCAPE,
+            $iWidth < $iHeight => static::ORIENTATION_PORTRAIT,
+            default            => static::ORIENTATION_SQUARE,
+        };
+    }
+
+    /**
+     * Apply optional max/min dimension constraints
+     *
+     * @throws ObjectCreateException
+     */
+    protected function assertImageDimensions(object $oImg, array $aOptions): void
+    {
+        if (empty($oImg->width) || empty($oImg->height) || !isset($aOptions['dimensions'])) {
+            return;
+        }
+
+        if (isset($aOptions['dimensions']['max_width'])) {
+            if ($oImg->width > $aOptions['dimensions']['max_width']) {
+                throw new ObjectCreateException(
+                    sprintf('Image is too wide (max %spx)', $aOptions['dimensions']['max_width'])
+                );
+            }
+        }
+
+        if (isset($aOptions['dimensions']['max_height'])) {
+            if ($oImg->height > $aOptions['dimensions']['max_height']) {
+                throw new ObjectCreateException(
+                    sprintf('Image is too tall (max %spx)', $aOptions['dimensions']['max_height'])
+                );
+            }
+        }
+
+        if (isset($aOptions['dimensions']['min_width'])) {
+            if ($oImg->width < $aOptions['dimensions']['min_width']) {
+                throw new ObjectCreateException(
+                    sprintf('Image is too narrow (min %spx)', $aOptions['dimensions']['min_width'])
+                );
+            }
+        }
+
+        if (isset($aOptions['dimensions']['min_height'])) {
+            if ($oImg->height < $aOptions['dimensions']['min_height']) {
+                throw new ObjectCreateException(
+                    sprintf('Image is too short (min %spx)', $aOptions['dimensions']['min_height'])
+                );
+            }
+        }
     }
 
     // --------------------------------------------------------------------------
@@ -1129,77 +1279,9 @@ class Cdn
             // --------------------------------------------------------------------------
 
             //  Is the object an image?
-            $aImageMimeTypes = [
-                'image/jpg',
-                'image/jpeg',
-                'image/png',
-                'image/gif',
-            ];
-
-            if (in_array($oData->mime, $aImageMimeTypes)) {
-
-                [$iWidth, $iHeight] = getimagesize($oData->file);
-                $oData->img = (object) [
-                    'width'       => $iWidth,
-                    'height'      => $iHeight,
-                    'is_animated' => null,
-                ];
-
-                // --------------------------------------------------------------------------
-
-                if ($oData->img->width > $oData->img->height) {
-                    $oData->img->orientation = static::ORIENTATION_LANDSCAPE;
-
-                } elseif ($oData->img->width < $oData->img->height) {
-                    $oData->img->orientation = static::ORIENTATION_PORTRAIT;
-
-                } elseif ($oData->img->width == $oData->img->height) {
-                    $oData->img->orientation = static::ORIENTATION_SQUARE;
-                }
-
-                // --------------------------------------------------------------------------
-
-                if ($oData->mime == 'image/gif') {
-                    $oData->img->is_animated = $this->detectAnimatedGif($oData->file);
-                }
-
-                // --------------------------------------------------------------------------
-
-                //  Image dimension limits
-                if (isset($aOptions['dimensions'])) {
-
-                    if (isset($aOptions['dimensions']['max_width'])) {
-                        if ($oData->img->width > $aOptions['dimensions']['max_width']) {
-                            throw new ObjectCreateException(
-                                sprintf('Image is too wide (max %spx)', $aOptions['dimensions']['max_width'])
-                            );
-                        }
-                    }
-
-                    if (isset($aOptions['dimensions']['max_height'])) {
-                        if ($oData->img->height > $aOptions['dimensions']['max_height']) {
-                            throw new ObjectCreateException(
-                                sprintf('Image is too tall (max %spx)', $aOptions['dimensions']['max_height'])
-                            );
-                        }
-                    }
-
-                    if (isset($aOptions['dimensions']['min_width'])) {
-                        if ($oData->img->width < $aOptions['dimensions']['min_width']) {
-                            throw new ObjectCreateException(
-                                sprintf('Image is too narrow (min %spx)', $aOptions['dimensions']['min_width'])
-                            );
-                        }
-                    }
-
-                    if (isset($aOptions['dimensions']['min_height'])) {
-                        if ($oData->img->height < $aOptions['dimensions']['min_height']) {
-                            throw new ObjectCreateException(
-                                sprintf('Image is too short (min %spx)', $aOptions['dimensions']['min_height'])
-                            );
-                        }
-                    }
-                }
+            $oData->img = $this->imageMetaFromFile($oData->file, $oData->mime);
+            if ($oData->img) {
+                $this->assertImageDimensions($oData->img, $aOptions);
             }
 
             // --------------------------------------------------------------------------
@@ -2047,27 +2129,12 @@ class Cdn
                 'md5_hash' => md5_file($sCacheFile),
             ];
 
-            $aImageMimeTypes = [
-                'image/jpg',
-                'image/jpeg',
-                'image/png',
-                'image/gif',
-            ];
-
-            if (in_array($sUploadedMime, $aImageMimeTypes)) {
-
-                [$iWidth, $iHeight] = getimagesize($sCacheFile);
-                $aData['img_width']  = $iWidth;
-                $aData['img_height'] = $iHeight;
-
-                $aData['img_orientation'] = match (true) {
-                    $iWidth > $iHeight => static::ORIENTATION_LANDSCAPE,
-                    $iWidth < $iHeight => static::ORIENTATION_PORTRAIT,
-                    $iWidth === $iHeight => static::ORIENTATION_SQUARE,
-                };
-
-                $aData['is_animated'] = $sUploadedMime === 'image/gif' && $this->detectAnimatedGif($sCacheFile);
-
+            $oImg = $this->imageMetaFromFile($sCacheFile, $sUploadedMime);
+            if ($oImg) {
+                $aData['img_width']       = $oImg->width;
+                $aData['img_height']      = $oImg->height;
+                $aData['img_orientation'] = $oImg->orientation;
+                $aData['is_animated']     = (bool) $oImg->is_animated;
             }
 
             // --------------------------------------------------------------------------
@@ -2313,7 +2380,7 @@ class Cdn
 
         // --------------------------------------------------------------------------
 
-        if (isset($oData->img->width) && isset($oData->img->height) && isset($oData->img->orientation)) {
+        if (!empty($oData->img?->width) && !empty($oData->img?->height) && !empty($oData->img?->orientation)) {
             $aData['img_width']       = $oData->img->width;
             $aData['img_height']      = $oData->img->height;
             $aData['img_orientation'] = $oData->img->orientation;
@@ -2408,17 +2475,9 @@ class Cdn
 
         // --------------------------------------------------------------------------
 
-        //  Quick flag for detecting images
-        $oObj->is_img = false;
-
-        switch ($oObj->file->mime) {
-            case 'image/jpg':
-            case 'image/jpeg':
-            case 'image/gif':
-            case 'image/png':
-                $oObj->is_img = true;
-                break;
-        }
+        //  Quick flags for detecting images
+        $oObj->is_img = static::isImageMime($oObj->file->mime);
+        $oObj->is_svg = static::isSvgMime($oObj->file->mime);
     }
 
     // --------------------------------------------------------------------------

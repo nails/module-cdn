@@ -12,6 +12,7 @@
 
 use Nails\Cdn\Constants;
 use Nails\Cdn\Controller\Base;
+use Nails\Cdn\Helper\Svg;
 use Nails\Factory;
 
 /**
@@ -267,7 +268,9 @@ class Crop extends Base
             // --------------------------------------------------------------------------
 
             //  Handle the actual resize
-            if ($object->is_animated) {
+            if (!empty($object->is_svg)) {
+                $this->resizeSvg($sFilePath, $sCropMethod);
+            } elseif ($object->is_animated) {
                 $this->resizeAnimated($sFilePath, $sPhpCropMethod);
             } else {
                 $this->resize($sFilePath, $sPhpCropMethod);
@@ -276,6 +279,38 @@ class Crop extends Base
 
         $oCdn->objectIncrementCount($sCropMethod, $this->object, $this->bucket);
         $this->serveFromCache($this->cdnCacheFile);
+    }
+
+    // --------------------------------------------------------------------------
+
+    /**
+     * Rewrite an SVG so it fills (crop) or fits (scale) the requested box
+     */
+    private function resizeSvg(string $sFilePath, string $sCropMethod): void
+    {
+        $width  = $this->width * $this->retinaMultiplier;
+        $height = $this->height * $this->retinaMultiplier;
+
+        try {
+            $sTransformed = Svg::transformFile(
+                $sFilePath,
+                $width,
+                $height,
+                $sCropMethod,
+                $this->cropQuadrant ?: 'C'
+            );
+
+            if (file_put_contents($this->cdnCacheDir . $this->cdnCacheFile, $sTransformed) === false) {
+                throw new \Nails\Cdn\Exception\CdnException('Unable to write SVG cache file');
+            }
+        } catch (\Throwable $e) {
+            Factory::service('Logger')->line('CDN: SVG ' . $sCropMethod . ': ' . $e->getMessage());
+            $this->serveBadSrc([
+                'width'  => $width,
+                'height' => $height,
+                'error'  => 'Unable to process SVG',
+            ]);
+        }
     }
 
     // --------------------------------------------------------------------------

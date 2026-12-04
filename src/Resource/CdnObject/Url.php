@@ -24,6 +24,11 @@ class Url extends Resource
     public $is_img;
 
     /**
+     * @var bool
+     */
+    public $is_svg;
+
+    /**
      * @var string
      */
     public $src;

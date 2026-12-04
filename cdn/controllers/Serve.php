@@ -208,6 +208,11 @@ class Serve extends Base
             //  Determine headers to send
             header('Content-Type: ' . $oObject->file->mime, true);
 
+            if (!empty($oObject->is_svg)) {
+                header('X-Content-Type-Options: nosniff', true);
+                header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox", true);
+            }
+
             //  If the object is known about, add some extra headers
             if ($oObject) {
                 header('Content-Disposition: inline; filename="' . $oObject->file->name->human . '"', true);
